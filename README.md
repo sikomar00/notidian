@@ -1,5 +1,7 @@
 # Notidian
 
+[![CI](https://github.com/sikomar00/notidian/actions/workflows/ci.yml/badge.svg)](https://github.com/sikomar00/notidian/actions/workflows/ci.yml)
+
 노션 페이지들이 서로 어떻게 이어져 있는지 **연결 그래프**로 보여 주는 Chrome 확장이에요. 옵시디언의 그래프·백링크를 노션에서 쓰고 싶어서 만들었어요.
 
 **[크롬 웹스토어에서 설치](https://chromewebstore.google.com/detail/notidian/kgaoohggnoilgplbkddjajanabgplkfl)** · 버그나 제안은 [GitHub Issues](https://github.com/sikomar00/notidian/issues)에 남겨 주세요.
@@ -7,6 +9,14 @@
 > 웹스토어에 올린 것은 0.1.0이에요. 그 뒤에 만든 기능(선 종류별 모양, 태그 점, DB 점, 범례 등)은 [CHANGELOG의 '다음 버전'](CHANGELOG.md)에 있고, 다음 업데이트 전까지는 아래 "소스에서 빌드"로 써 볼 수 있어요.
 
 <img src="public/icons/icon-128.png" width="64" alt="Notidian 아이콘: 파란 점 셋과 주황 네모 하나를 선으로 이어 N자를 그린 모양">
+
+![예시 데이터로 연 연결 그래프. 고른 페이지의 받은·보낸 연결과 근거, 다른 페이지까지의 경로가 오른쪽 패널에 나와요](docs/images/readme/graph-path.png)
+
+| 색 그룹과 보기·내보내기 |
+|---|
+| ![제목에 "회의"가 든 페이지를 보라색으로 칠한 그래프와 보기·내보내기 메뉴](docs/images/readme/graph-color-groups.png) |
+
+> 그림은 모두 확장에 들어 있는 **가짜 예시 데이터**로 찍었어요(`npm run qa:e2e`가 헤드리스 Chrome으로 만든 화면). 실제 노션 내용은 들어 있지 않아요.
 
 ## 할 수 있는 것
 
