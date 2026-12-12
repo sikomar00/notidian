@@ -99,3 +99,12 @@ main { min-width: 0; }
   .stepper { gap: var(--sp-2) var(--sp-3); }
   .stepper li + li::before { display: none; }
 }
+
+.intro-copy { line-height: 1.65; margin: var(--sp-2) 0 0; }
+.connect-action { display: inline-flex; align-items: center; padding: var(--sp-2) var(--sp-3); border-radius: var(--r-md); background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
+.status-actions button[hidden] { display: none; }
+.guide li + li { margin-top: var(--sp-2); }
+.guide li p { margin: 3px 0; line-height: 1.55; }
+.guide small { color: var(--muted); }
+.token-advanced summary { cursor: pointer; color: var(--muted); }
+.next-action { margin: var(--sp-2) 0; }
