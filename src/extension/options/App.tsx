@@ -1,3 +1,4 @@
+import { EditStatus } from '../ui/EditStatus.tsx';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import type { Progress } from '../background/types.ts';
 import { bugReportUrl, LINKS } from '../links.ts';
@@ -44,21 +45,23 @@ function StatusPanel() {
         <div class="status-text">
           <h2 id="status-title">
             <span class="status-dot" data-tone={tone} aria-hidden="true" />
-            {title}
+            {state.hasToken ? title : '서로 이어진 노션 페이지를 한눈에 보세요'}
           </h2>
-          <p class="status-meta">
+          {!state.hasToken && <p class="intro-copy">기획서를 가리키는 회의록은 그래프에서 찾고, 프로젝트 아래 흩어진 하위 페이지는 맵으로 펼쳐보세요. 예시 지도는 노션 연결 없이 바로 열 수 있어요.</p>}
+          <p class="status-meta" hidden={!state.hasToken}>
             <span id="progress">{describeProgress(state.progress, state.now)}</span>
             {state.hasToken ? <span class="muted"> · {autoRefreshText(state.autoRefresh)}</span> : null}
           </p>
           {running && state.progress.discovered > 0 ? <progress class="status-progress" max={state.progress.discovered} value={state.progress.read} aria-label="읽은 페이지" /> : null}
         </div>
         <div class="status-actions">
-          <button id="open-graph" type="button" class="primary big" disabled={state.progress.phase === 'idle'} onClick={openGraph}>
+          {!state.hasToken && <a class="connect-action" href="#start">내 노션 연결하기</a>}
+          <button hidden={!state.hasToken} id="open-graph" type="button" class="primary big" disabled={state.progress.phase === 'idle'} onClick={openGraph}>
             <Icon name="graph" />
             그래프 열기
           </button>
           <button id="open-demo" type="button" onClick={openDemo} title="토큰 없이 예시 데이터로 써 봐요(저장되지 않아요)">
-            예시로 둘러보기
+            예시 지도 열기
           </button>
         </div>
       </div>
@@ -98,16 +101,18 @@ function TokenGuide() {
   return (
     <ol class="guide">
       <li>
-        Notion에서 <b>내부 연결</b>을 만들고 권한은 <b>콘텐츠 읽기</b>만 켜요. (
-        <a href="https://developers.notion.com/guides/connections-and-tokens/internal-connections" target="_blank" rel="noreferrer">
-          공식 안내
-        </a>
-        )
+        <strong>노션에서 연결을 만들어요</strong>
+        <p><a href="https://app.notion.com/developers/connections" target="_blank" rel="noreferrer">노션 연결 관리 열기 ↗</a>에서 원하는 워크스페이스를 고르고 <b>New connection</b>을 누르세요. 이름에 <b>Notidian</b>을 입력하고 인증 방식은 <b>API token</b>을 선택하세요.</p>
+        <small>새 연결은 워크스페이스 소유자가 만들 수 있어요. 팀 워크스페이스에서 버튼이 안 보이면 소유자에게 요청하세요.</small>
       </li>
       <li>
-        읽을 <b>상위 페이지</b>를 열고 오른쪽 위 ⋯ → 연결에서 방금 만든 연결을 추가해요. 하위 페이지도 함께 읽혀요.
+        <strong>지도에 담을 페이지를 골라요</strong>
+        <p>방금 만든 연결의 <b>Content access → Edit access</b>에서 프로젝트의 상위 페이지 하나를 선택하세요. 그 아래의 페이지도 함께 볼 수 있어요.</p>
       </li>
-      <li>연결의 토큰을 복사해서 아래에 붙여 넣어요.</li>
+      <li>
+        <strong>API 키를 복사해 아래에 붙여 넣어요</strong>
+        <p><b>Configuration</b>에서 콘텐츠 읽기 권한을 켜고 <b>API token</b>을 복사하세요. 지도를 보는 데는 읽기 권한만 있으면 돼요.</p>
+      </li>
     </ol>
   );
 }
@@ -116,7 +121,7 @@ function StartSection() {
   const state = useStore(optionsStore);
   const input = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
-  const status = state.tokenStatus || (state.hasToken ? '토큰이 저장돼 있어요. 바꾸려면 새 토큰을 넣고 다시 저장하세요.' : '아직 토큰이 없어요.');
+  const status = state.tokenStatus || (state.hasToken ? '토큰이 저장돼 있어요. 바꾸려면 새 토큰을 넣고 다시 저장하세요.' : '확인하고 저장을 누르면 노션에서 키와 페이지 접근 권한을 확인해요.');
 
   async function save(event: Event): Promise<void> {
     event.preventDefault();
@@ -132,7 +137,7 @@ function StartSection() {
 
   return (
     <section id="start" class="section" aria-labelledby="start-title">
-      <h2 id="start-title">시작하기</h2>
+      <h2 id="start-title">내 노션 연결하기</h2>
       {state.hasToken ? (
         <details class="guide-box">
           <summary>토큰 준비 방법 다시 보기</summary>
@@ -140,11 +145,13 @@ function StartSection() {
         </details>
       ) : (
         <div class="guide-box open">
-          <p class="lead">3단계로 토큰을 준비해요.</p>
+          <p class="lead">API 키는 Notidian이 내가 선택한 노션 페이지를 읽을 때 쓰는 비밀 코드예요.</p>
           <TokenGuide />
         </div>
       )}
       <div class="card">
+        <details class="token-advanced" open={state.tokenKind === 'pat' || undefined}>
+          <summary>개인 접근 토큰(PAT)을 사용하시나요?</summary>
         <SettingRow title="토큰 종류" desc="내부 연결 토큰은 읽기 권한만 켤 수 있어 더 안전해요.">
           <Segmented
             label="토큰 종류"
@@ -161,12 +168,13 @@ function StartSection() {
             PAT는 읽기 전용으로 만들 수 없어요. 토큰이 새면 Notion 내용을 바꾸거나 지울 수 있어요. 가능하면 내부 연결 토큰을 쓰세요.
           </p>
         ) : null}
+        </details>
         <form class="token-form" onSubmit={(event) => void save(event)}>
           <label for="token" class="title">
-            토큰
+            노션 API 키 {state.tokenKind === 'pat' ? '(개인 접근 토큰)' : '(API token)'}
           </label>
           <div class="token-row">
-            <input id="token" ref={input} type="password" autocomplete="off" spellcheck={false} aria-describedby="token-status" aria-invalid={state.tokenInvalid} placeholder={state.hasToken ? '새 토큰으로 바꾸기' : 'ntn_… 또는 secret_…'} />
+            <input id="token" ref={input} type="password" required autocomplete="off" spellcheck={false} aria-describedby="token-status" aria-invalid={state.tokenInvalid} placeholder={state.hasToken ? '새 토큰으로 바꾸기' : '노션에서 복사한 키 붙여넣기'} />
             <button id="save-token" type="submit" class="primary" disabled={saving}>
               확인하고 저장
             </button>
@@ -175,6 +183,19 @@ function StartSection() {
             {status}
           </p>
         </form>
+        {state.hasToken && !state.tokenInvalid && !saving && state.progress.phase === 'idle' && (
+          <div class="next-action">
+            {state.needsPageAccess && (state.tokenKind === 'internal' ? <p>
+              <a href="https://app.notion.com/developers/connections" target="_blank" rel="noreferrer">노션에서 페이지 선택하기 ↗</a>
+              {' '}→ 만든 연결 → <b>Content access → Edit access</b>에서 상위 페이지를 선택하세요.
+              이 화면으로 돌아와 지도를 만들면 돼요. 키는 다시 입력할 필요가 없어요.
+            </p> : <p>토큰을 만든 계정으로 지도에 담을 노션 페이지를 열 수 있는지 확인한 뒤 지도를 만드세요.</p>)}
+            <button type="button" class="primary" onClick={() => {
+              document.getElementById('index-title')?.scrollIntoView();
+              void runIndex('start');
+            }}>{state.needsPageAccess ? '페이지 선택 후 지도 만들기' : '연결 지도 만들기'}</button>
+          </div>
+        )}
         <SettingRow
           title={<label for="token-session">브라우저를 닫으면 토큰 지우기</label>}
           desc="토큰을 디스크에 남기지 않고 메모리에만 둬요."
@@ -191,6 +212,13 @@ function StartSection() {
 }
 
 function IndexSection() {
+  const [writing, setWriting] = useState(false);
+  useEffect(() => {
+    void chrome.storage.local.get('mapWriting').then(s => setWriting(s.mapWriting === true));
+    const listen = (changes: Record<string, chrome.storage.StorageChange>) => { if (changes.mapWriting) setWriting(changes.mapWriting.newValue === true); };
+    chrome.storage.onChanged.addListener(listen);
+    return () => chrome.storage.onChanged.removeListener(listen);
+  }, []);
   const state = useStore(optionsStore);
   const { phase } = state.progress;
   const running = phase === 'running';
@@ -198,6 +226,13 @@ function IndexSection() {
     <section id="index" class="section" aria-labelledby="index-title">
       <h2 id="index-title">연결 지도</h2>
       <div class="card">
+        <SettingRow title="그래프에서 노션 편집" desc="켜면 편집이 노션에 저장돼요. 상위 페이지를 통합에 연결하고 내용 삽입·업데이트 권한을 켜 주세요.">
+          <Switch checked={writing} onChange={async next=>{
+            const {editCount} = await chrome.storage.local.get('editCount');
+            if (!next && editCount && !confirm(`노션에 저장 안 된 변경 ${editCount}개를 버리고 편집을 끌까요?`)) return;
+            await chrome.runtime.sendMessage({type:'map-writing', enabled:next});
+          }}>그래프에서 노션 편집</Switch>
+        </SettingRow>
         <SettingRow title="연결 지도 만들기" desc="처음에는 몇 분 걸려요. 중간에 끊겨도 이어서 읽어요." more="Notion 검색이 수십 초 늦게 반영될 수 있어서, 방금 고친 내용은 잠시 뒤에 보일 수 있어요.">
           <button id="index-stop" type="button" disabled={!running} onClick={() => void runIndex('stop')}>
             멈추기
@@ -262,7 +297,7 @@ function UnreadableSection() {
 
 const PRIVACY: readonly { icon: IconName; title: string; text: string }[] = [
   { icon: 'browser', title: '이 브라우저 안에만', text: '토큰과 연결 지도는 이 브라우저에만 저장돼요.' },
-  { icon: 'key', title: 'Notion 두 곳만 접속', text: 'api.notion.com에는 읽기 요청만, app.notion.com에서는 페이지를 열기만 해요.' },
+  { icon: 'key', title: 'Notion 두 곳만 접속', text: '편집을 켜면 노션에 변경을 저장하고, app.notion.com에서는 페이지를 열기만 해요.' },
   { icon: 'cloudOff', title: '외부 서버·통계 없음', text: '다른 서버로 보내거나 사용 통계를 모으지 않아요.' },
 ];
 
@@ -286,7 +321,7 @@ function PrivacySection() {
             모든 내용은 <b>이 브라우저 안에만</b> 저장돼요: Notion 토큰, 페이지마다 제목·주소·수정 시각·상위 페이지·소속 DB·읽기 상태, 페이지 사이의 연결(어느 페이지가 어느 페이지를 가리키는지), DB 이름, 언급 정리에서 뺀 제목, 색 그룹 조건, 그리고 <b>본문 글자</b>("연결 안 된 언급"을 찾는 데만 써요. 코드 블록·속성 값은 빼요). "저장된 데이터 지우기"를 누르면 모두 지워져요.
           </li>
           <li>
-            이 확장이 접속하는 곳은 Notion 두 곳뿐이에요. <code>api.notion.com</code>에는 읽기 요청만 보내요(페이지·본문 읽기와 검색). <code>app.notion.com</code>에서는 페이지를 열고, 지금 보는 페이지 주소로 그래프에서 그 페이지를 찾아요. Notion 페이지 안에서는 가운데 창을 띄우는 작은 스크립트만 돌고, 페이지 내용은 읽지 않아요. 다른 서버로 보내거나 사용 통계를 모으지 않아요. 맨 아래 "버그 신고"·"후원하기" 같은 링크는 누르면 GitHub·Buy Me a Coffee 페이지를 새 탭으로 열 뿐, 확장이 아무것도 보내지 않아요.
+            이 확장이 접속하는 곳은 Notion 두 곳뿐이에요. <code>api.notion.com</code>에는 기본으로 페이지·본문 읽기와 검색을 요청해요. 편집을 켜면 만들기·이름 변경·이동·휴지통·복원을 요청해요. <code>app.notion.com</code>에서는 페이지를 열고, 지금 보는 페이지 주소로 그래프에서 그 페이지를 찾아요. Notion 페이지 안에서는 가운데 창을 띄우는 작은 스크립트만 돌고, 페이지 내용은 읽지 않아요. 다른 서버로 보내거나 사용 통계를 모으지 않아요. 맨 아래 "버그 신고"·"후원하기" 같은 링크는 누르면 GitHub·Buy Me a Coffee 페이지를 새 탭으로 열 뿐, 확장이 아무것도 보내지 않아요.
           </li>
           <li>
             토큰은 "토큰 지우기"로, 연결 지도(제목·연결·DB 이름 등)는 "저장된 데이터 지우기"로 따로 지울 수 있어요. "브라우저를 닫으면 토큰 지우기"를 켜면 토큰은 디스크에 남지 않아요. 확장을 삭제하면 저장된 내용이 모두 지워져요.
@@ -395,6 +430,7 @@ export function App() {
         <h1>Notidian 설정</h1>
       </header>
       <StatusPanel />
+      <EditStatus/>
       <div class="layout">
         <Toc current={current} />
         <main>

@@ -12,6 +12,7 @@ export interface PageSummary {
   kind: PageKind;
   url: string;
   lastEdited: string;
+  blockParentId?: string;
   parentPageId?: string;
   /** DB 항목이 속한 데이터 소스(DB) 번호 */
   databaseId?: string;
@@ -71,6 +72,7 @@ export function summarizePage(page: NotionObject): PageSummary | null {
     kind: parent.type === 'data_source_id' ? 'dbItem' : 'page',
     url: typeof page.url === 'string' ? page.url : '',
     lastEdited: typeof page.last_edited_time === 'string' ? page.last_edited_time : '',
+    ...(parent.type === 'block_id' && typeof parent.block_id === 'string' ? {blockParentId:parent.block_id} : {}),
     ...(parentPageId ? { parentPageId } : {}),
     ...(databaseId ? { databaseId } : {}),
     inTrash: page.in_trash === true,

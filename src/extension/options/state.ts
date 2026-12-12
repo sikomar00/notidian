@@ -23,6 +23,7 @@ export interface OptionsState {
   /** 토큰 확인·저장 결과 글(비어 있으면 기본 안내) */
   tokenStatus: string;
   tokenInvalid: boolean;
+  needsPageAccess: boolean;
   autoRefresh: number;
   autoRefreshStatus: string;
   /** 연결 지도 만들기·멈추기·지우기 요청이 실패했을 때 */
@@ -43,6 +44,7 @@ export const optionsStore = createStore<OptionsState>({
   tokenInSession: false,
   movingToken: false,
   tokenStatus: '',
+  needsPageAccess: false,
   tokenInvalid: false,
   autoRefresh: 0,
   autoRefreshStatus: '',
@@ -72,9 +74,9 @@ async function refreshUnreadable(): Promise<void> {
 function savedMessage(reply: Extract<SaveTokenReply, { ok: true }>): string {
   if (reply.pageCount === undefined) return '토큰을 저장했어요. 이제 "연결 지도 만들기"를 눌러 주세요.';
   if (reply.pageCount === 0) {
-    return '토큰을 저장했지만 읽을 수 있는 페이지가 아직 없어요. Notion에서 상위 페이지의 ⋯ → 연결로 이 연결을 추가한 뒤 "연결 지도 만들기"를 눌러 주세요. 방금 추가했다면 1분쯤 뒤에 누르세요.';
+    return 'API 키를 확인했어요. 아직 지도에 담을 페이지가 보이지 않아요.';
   }
-  return `토큰을 저장했어요. 읽을 수 있는 페이지를 ${reply.pageCount}개${reply.more ? ' 이상' : ''} 찾았어요. 이제 "연결 지도 만들기"를 눌러 주세요.`;
+  return `API 키를 확인했어요. 읽을 수 있는 페이지를 ${reply.pageCount}개${reply.more ? ' 이상' : ''} 찾았어요.`;
 }
 
 /** 처음 읽기와 저장소 변경 듣기. 진행 상황은 화면 읽기 프로그램에도 알린다(liveRegion) */
@@ -121,10 +123,12 @@ export function chooseKind(kind: TokenKind): void {
 }
 
 export async function saveToken(token: string): Promise<boolean> {
-  optionsStore.update({ tokenStatus: 'Notion에 확인하는 중이에요…', tokenInvalid: false });
+  const {editCount} = await chrome.storage.local.get('editCount');
+  if (editCount && !confirm(`토큰을 저장하면 아직 저장 안 된 변경 ${editCount}개를 버려요. 계속할까요?`)) return false;
+  optionsStore.update({ tokenStatus: '노션에서 키를 확인하고 있어요…', tokenInvalid: false, needsPageAccess: false });
   try {
     const reply = await send<SaveTokenReply>({ type: 'save-token', token, kind: optionsStore.get().tokenKind });
-    optionsStore.update({ tokenStatus: reply.ok ? savedMessage(reply) : reply.message, tokenInvalid: !reply.ok });
+    optionsStore.update({ tokenStatus: reply.ok ? savedMessage(reply) : reply.message, tokenInvalid: !reply.ok, needsPageAccess: reply.ok && reply.pageCount === 0 });
     return reply.ok;
   } catch (error) {
     // 서비스 워커가 답하지 못하면 "확인하는 중"에 멈춰 있지 않게 실패를 알린다(오류 글에 토큰은 들어가지 않는다)
@@ -157,9 +161,9 @@ export async function setSessionOnly(sessionOnly: boolean): Promise<void> {
 }
 
 export function clearToken(): void {
-  if (window.confirm('저장된 토큰을 지울까요? 연결 지도는 남고, 다시 만들거나 자동으로 다시 만들려면 토큰을 다시 넣어야 해요.')) {
+  if (window.confirm('저장된 토큰과 아직 보내지 않은 편집을 지울까요? 연결 지도는 남고, 다시 만들거나 자동으로 다시 만들려면 토큰을 다시 넣어야 해요.')) {
     void tokenCommand({ type: 'clear-token' }, '토큰을 지우지 못했어요').then((ok) => {
-      if (ok) optionsStore.update({ tokenStatus: '토큰을 지웠어요.' });
+      if (ok) optionsStore.update({ tokenStatus: '토큰을 지웠어요.', needsPageAccess: false });
     });
   }
 }

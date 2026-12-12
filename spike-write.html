@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Notidian 쓰기 시험(임시)</title>
+  </head>
+  <body>
+    <main class="spike">
+      <h1>노션 쓰기 시험 (S-10~S-13, 임시)</h1>
+      <p>맵에서 노션을 편집하는 기능을 만들기 전에, 노션 공식 API의 쓰기 요청이 이 확장에서 실제로 되는지 확인합니다.</p>
+      <ul>
+        <li>아래 상위 페이지 <strong>아래에 "Notidian 쓰기 시험" 페이지를 만들고</strong>, 그 안에서 만들기·이름 바꾸기·옮기기·휴지통·꺼내기를 차례로 해 봅니다.</li>
+        <li>끝나면 시험 페이지를 통째로 노션 휴지통으로 보냅니다(30일 동안 되살릴 수 있어요).</li>
+        <li>노션 통합 설정에서 <strong>"콘텐츠 삽입"과 "콘텐츠 업데이트"</strong> 권한을 켜고, 상위 페이지가 통합에 연결돼 있어야 합니다.</li>
+        <li>결과에는 성공 여부와 상태 코드만 나옵니다. 페이지 내용과 토큰은 나오지 않습니다.</li>
+      </ul>
+      <form id="form">
+        <label>상위 페이지 주소(필수)<input id="parent" type="url" required placeholder="https://app.notion.com/p/…" /></label>
+        <label>DB 주소(선택: 항목 만들기 시험)<input id="database" type="url" placeholder="https://app.notion.com/p/…" /></label>
+        <label>칸(열·토글) 안에 있는 하위 페이지 주소(선택: S-13)<input id="column" type="url" placeholder="https://app.notion.com/p/…" /></label>
+        <label class="check"><input id="move-column" type="checkbox" /> 칸 안 페이지를 시험 페이지로 옮겼다가 원래 페이지로 되돌려 보기 <em>(그 페이지는 원래 칸에서 빠져나와 페이지 맨 아래로 갈 수 있어요. 버려도 되는 페이지로만)</em></label>
+        <button id="run" type="submit">시험 시작</button>
+      </form>
+      <p id="state" role="status"></p>
+      <table id="results" hidden>
+        <thead><tr><th>시험</th><th>내용</th><th>결과</th><th>설명</th><th>ms</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <button id="copy" type="button" hidden>결과 복사(대화에 붙여 넣기용)</button>
+    </main>
+    <script type="module" src="/src/extension/spike-write/main.ts"></script>
+  </body>
+</html>

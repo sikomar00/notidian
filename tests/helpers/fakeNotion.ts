@@ -38,6 +38,13 @@ export class FakeNotion {
   /** 데이터 소스 ID → DB의 상위(`database_parent`). 없으면 응답에 넣지 않는다 */
   dataSourceParents = new Map<string, Record<string, unknown>>();
   forbidden = new Set<string>();
+  /** 데이터 소스 ID → 제목 속성 이름(쓰기 시험). 없으면 'Name' */
+  dataSourceTitle = new Map<string, string>();
+  /** DB ID → 데이터 소스 ID(`GET /v1/databases/{id}`) */
+  databaseSources = new Map<string, string>();
+  /** 쓰기로 만든 페이지·블록의 시각 */
+  clock = '2026-12-02T00:00:00.000Z';
+  private created = 0;
   searchPageSize = 100;
   calls: string[] = [];
   private injected: { match: string; responses: NotionResponse[] }[] = [];
@@ -61,16 +68,25 @@ export class FakeNotion {
     const injected = this.injected.find((entry) => label.includes(entry.match) && entry.responses.length > 0);
     const next = injected?.responses.shift();
     if (next) return next;
-    if (req.method === 'POST') return this.search(req.body);
+    if (req.method === 'POST' && req.path === '/v1/search') return this.search(req.body);
     const parts = new URL(req.path, 'https://fake.local').pathname.split('/').filter(Boolean);
     const [, kind = '', id = '', sub = ''] = parts;
+    if (req.method === 'POST' && kind === 'pages' && parts.length === 2) return this.createPage(req.body);
+    if (req.method === 'POST' && sub === 'move') return this.movePage(id, req.body);
+    if (req.method === 'PATCH') return this.patchPage(id, req.body);
+    if (kind === 'blocks' && parts.length === 3) return this.block(id);
+    if (kind === 'databases') {
+      const source = this.databaseSources.get(id);
+      return source ? ok({ object: 'database', id, data_sources: [{ id: source }] }) : error(404, 'object_not_found');
+    }
     if (kind === 'users') return ok({ object: 'user', type: 'bot' });
     if (kind === 'pages' && parts.length === 3) return this.getPage(id);
     if (kind === 'data_sources') {
       const name = this.dataSources.get(id);
       if (name === undefined) return error(404, 'object_not_found');
       const parent = this.dataSourceParents.get(id);
-      return ok({ object: 'data_source', id, title: [{ plain_text: name }], url: `https://app.notion.com/p/${id}`, ...(parent ? { database_parent: parent } : {}) });
+      const properties = { [this.dataSourceTitle.get(id) ?? 'Name']: { id: 'title', type: 'title', title: {} } };
+      return ok({ object: 'data_source', id, title: [{ plain_text: name }], url: `https://app.notion.com/p/${id}`, properties, ...(parent ? { database_parent: parent } : {}) });
     }
     if (kind === 'pages' && sub === 'properties') return this.relationItems(id);
     if (kind === 'blocks' && sub === 'children') return this.children(id);
@@ -150,6 +166,74 @@ export class FakeNotion {
     if (!blocks) return error(404, 'object_not_found');
     const results = blocks.map(({ children, ...rest }) => ({ ...rest, has_children: (children?.length ?? 0) > 0 }));
     return ok({ results, has_more: false, next_cursor: null });
+  }
+
+  // ---- 쓰기(맵에서 편집, docs/21). 실제 API처럼 부모 본문 끝에 child_page 블록을 단다 ----
+
+  private createPage(body: unknown): NotionResponse {
+    const { parent, properties } = body as { parent: Record<string, string>; properties: Record<string, { title: { text: { content: string } }[] }> };
+    const title = Object.values(properties)[0]?.title[0]?.text.content ?? '';
+    this.created += 1;
+    const id = uid(9000 + this.created);
+    if (parent.data_source_id) {
+      this.add({ id, title, parent: { type: 'data_source_id', data_source_id: parent.data_source_id, database_id: 'db' }, edited: this.clock, blocks: [] });
+      return this.getPage(id);
+    }
+    const holder = this.pages.get(parent.page_id ?? '');
+    if (!holder || holder.inTrash) return error(404, 'object_not_found');
+    this.add({ id, title, parent: childOf(holder.id), edited: this.clock, blocks: [] });
+    holder.blocks.push(this.childBlock(id, title));
+    return this.getPage(id);
+  }
+
+  private childBlock(id: string, title: string): FakeBlock {
+    return { id, type: 'child_page', child_page: { title }, created_time: this.clock };
+  }
+
+  private movePage(id: string, body: unknown): NotionResponse {
+    const page = this.pages.get(id);
+    const target = this.pages.get((body as { parent: { page_id: string } }).parent.page_id);
+    if (!page || !target) return error(404, 'object_not_found');
+    for (const candidate of this.pages.values()) candidate.blocks = this.without(candidate.blocks, id);
+    page.parent = childOf(target.id);
+    target.blocks.push(this.childBlock(id, page.title));
+    page.edited = this.clock;
+    return this.getPage(id);
+  }
+
+  private without(blocks: FakeBlock[], id: string): FakeBlock[] {
+    return blocks.filter((block) => block.id !== id).map((block) => (block.children ? { ...block, children: this.without(block.children, id) } : block));
+  }
+
+  private patchPage(id: string, body: unknown): NotionResponse {
+    const page = this.pages.get(id);
+    if (!page) return error(404, 'object_not_found');
+    const patch = body as { in_trash?: boolean; properties?: Record<string, { title: { text: { content: string } }[] }> };
+    if (patch.in_trash !== undefined) page.inTrash = patch.in_trash;
+    const title = patch.properties ? Object.values(patch.properties)[0]?.title[0]?.text.content : undefined;
+    if (title !== undefined) page.title = title;
+    page.edited = this.clock;
+    return this.getPage(id);
+  }
+
+  /** `GET /v1/blocks/{id}`: 페이지면 그 페이지의 부모, 블록이면 감싼 블록 또는 페이지 */
+  private block(id: string): NotionResponse {
+    const page = this.pages.get(id);
+    if (page) return ok({ object: 'block', id, type: 'child_page', parent: page.parent });
+    for (const holder of this.pages.values()) {
+      const parent = this.parentOf(holder.blocks, id, { type: 'page_id', page_id: holder.id });
+      if (parent) return ok({ object: 'block', id, type: 'column', parent });
+    }
+    return error(404, 'object_not_found');
+  }
+
+  private parentOf(blocks: FakeBlock[], id: string, here: Record<string, unknown>): Record<string, unknown> | undefined {
+    for (const block of blocks) {
+      if (block.id === id) return here;
+      const found = this.parentOf(block.children ?? [], id, { type: 'block_id', block_id: block.id });
+      if (found) return found;
+    }
+    return undefined;
   }
 
   private relationItems(id: string): NotionResponse {

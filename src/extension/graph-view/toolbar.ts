@@ -7,10 +7,10 @@ import { setupRadioGroup } from './radioGroup.ts';
 import type { GraphView } from './render.ts';
 
 /** 그래프 자리에 보이는 것: 그래프, 목록 보기, 언급 정리(S2-8) 중 하나 */
-export type Shown = 'graph' | 'list' | 'cleanup';
+export type Shown = 'graph' | 'list' | 'cleanup' | 'map';
 
 const ZOOM_STEP = 1.5;
-const VIEWS: readonly Shown[] = ['graph', 'list', 'cleanup'];
+const VIEWS: readonly Shown[] = ['graph', 'map', 'list', 'cleanup'];
 
 interface ToolbarDeps {
   mode: ViewMode;
@@ -51,7 +51,7 @@ export function setupToolbar({ mode, notice, container, view, setAutoFit, toggle
   }
 
   // 목록은 그래프를 못 보거나 키보드로 쓰는 사람을 위한 같은 내용의 다른 보기다. 셋 중 하나만 고르는 라디오 묶음
-  const markView = setupRadioGroup(['view-graph', 'view-list', 'view-cleanup'].map((id) => byId<HTMLButtonElement>(id)), (index) => showView(VIEWS[index] ?? 'graph'));
+  const markView = setupRadioGroup(['view-graph', 'view-map', 'view-list', 'view-cleanup'].map((id) => byId<HTMLButtonElement>(id)), (index) => showView(VIEWS[index] ?? 'graph'));
 
   byId('zoom-in').addEventListener('click', () => {
     setAutoFit(false);

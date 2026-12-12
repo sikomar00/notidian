@@ -14,11 +14,12 @@ interface ToolbarState {
   canOpen: boolean;
   canPath: boolean;
   /** 태그·DB 점이고 목록에 고를 페이지가 있음 */
+  add: string;
   members: boolean;
   local: boolean;
 }
 
-const HIDDEN: ToolbarState = { id: null, canOpen: false, canPath: false, members: false, local: false };
+const HIDDEN: ToolbarState = { id: null, add:"", canOpen: false, canPath: false, members: false, local: false };
 const store = createStore<ToolbarState>(HIDDEN);
 
 // 자리 맞추기(createNodeToolbar가 채운다). Preact는 바뀐 내용을 조금 뒤에 그려서, 그린 직후에도 한 번 맞춘다
@@ -40,6 +41,7 @@ export function NodeToolbar() {
           열기
         </button>
       )}
+      {state.add && <button onClick={()=>byId("add-child").click()}>{state.add}</button>}
       {state.members && (
         <button type="button" onClick={() => focusIn(document.querySelector<HTMLElement>('#sel-members button'))} title="서랍의 목록으로">
           목록
@@ -92,6 +94,7 @@ export function createNodeToolbar({ selected, pointOf, insets }: ToolbarDeps): (
     }
     store.update({
       id,
+      add: byId("add-child").hidden ? "" : byId("add-child").textContent ?? "",
       canOpen: !byId('sel-open').hidden,
       canPath: !byId('path').hidden,
       members: !byId('members').hidden && document.querySelector('#sel-members button') !== null,

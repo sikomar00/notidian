@@ -13,6 +13,7 @@ import type { TagChoice } from './tags.ts';
 import type { GraphData, LinkKind, PageRecord, RawLink } from './types.ts';
 
 export interface ViewOptions {
+  keepCreated?:string;
   /** 하위 페이지 선을 그린다 */
   hierarchy: boolean;
   /** 범례로 숨긴 종류 */
@@ -52,7 +53,7 @@ export interface VisibleGraph {
 export function visibleGraph(pages: readonly PageRecord[], links: readonly RawLink[], options: ViewOptions): VisibleGraph {
   // relation 속성 역할(하위 항목·종속성)을 먼저 정해야 그 종류를 끄는 거르기가 맞는다
   const shownLinks = filterLinkKinds(applyRelationRoles(links, options.relationRoles ?? {}), options.hiddenLinks ?? new Set());
-  const filtered = applyFilters(buildGraph(pages, shownLinks, { hierarchy: options.hierarchy }), options.hidden);
+  const filtered = applyFilters(buildGraph(pages, shownLinks, { hierarchy: options.hierarchy }), options.hidden,options.keepCreated);
   const kindVisible = new Set(filtered.nodes.flatMap((node) => (node.unreadable ? [] : [node.id])));
   // 기간 필터는 언급 정리 대상(kindVisible)에는 넣지 않는다: 오래된 페이지의 연결 안 된 언급도 정리할 거리다
   const dated = options.editedDays ? editedWithin(filtered, options.editedDays, options.now ?? Date.now(), options.keep) : filtered;

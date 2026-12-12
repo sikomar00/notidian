@@ -42,6 +42,7 @@
           </div>
         </div>
       </div>
+      <section id="map-view" aria-label="페이지 맵" hidden></section>
       <section id="list-view" aria-label="페이지 목록" hidden>
         <p id="list-note"></p>
         <p>받은 연결은 이 페이지를 가리키는 페이지 수, 보낸 연결은 이 페이지가 가리키는 페이지 수예요.</p>
@@ -83,6 +84,7 @@
         <div class="hud-end">
           <div class="segmented view-switch" role="radiogroup" aria-label="무엇을 볼지">
             <button id="view-graph" type="button" title="그래프"><svg class="icon" aria-hidden="true"><use href="#i-graph" /></svg><span class="seg-label">그래프</span></button>
+            <button id="view-map" type="button" title="맵">맵</button>
             <button id="view-list" type="button" title="목록"><svg class="icon" aria-hidden="true"><use href="#i-list" /></svg><span class="seg-label">목록</span></button>
             <button id="view-cleanup" type="button" title="언급 정리"><svg class="icon" aria-hidden="true"><use href="#i-at" /></svg><span class="seg-label">정리</span></button>
           </div>
@@ -104,7 +106,7 @@
           </form>
         </div>
         <div id="status-row" class="hud-status">
-          <span id="status"></span>
+          <span id="status"></span><span id="edit-status"></span>
           <button id="reindex" type="button" class="quiet" aria-describedby="reindex-hint">연결 지도 만들기</button>
           <span id="reindex-hint" hidden>먼저 설정에서 토큰을 저장해 주세요.</span>
         </div>
@@ -207,7 +209,7 @@
       <!-- 선택한 페이지(F-60): 오른쪽 서랍(지도를 덮는다), 좁으면 아래 시트. ✕(선택 해제)나 Esc로 닫는다 -->
       <section id="selection" class="drawer floating" aria-label="선택한 페이지" hidden>
         <div class="drawer-head">
-          <span class="sel-name"><span class="sr-only">선택한 페이지: </span><strong id="sel-title"></strong></span>
+          <button id="add-child" hidden></button><span class="sel-name"><span class="sr-only">선택한 페이지: </span><strong id="sel-title"></strong></span>
           <button id="sel-clear" type="button" class="icon-button" aria-label="선택 해제" title="선택 해제 (Esc)"><svg class="icon" aria-hidden="true"><use href="#i-close" /></svg></button>
         </div>
         <div class="drawer-body">

@@ -9,7 +9,7 @@ const SEP = '\u0000';
 export function graphSignature(pages: readonly PageRecord[], links: readonly RawLink[]): string {
   return [
     ...pages.map((p) =>
-      [p.id, p.title, p.icon ?? '', p.lastEdited, p.status, p.kind, p.parentPageId ?? '', p.databaseId ?? '', p.url, p.synced ? JSON.stringify(p.synced) : '', p.tags ? JSON.stringify(p.tags) : ''].join(SEP),
+      [p.id, p.editFailed, p.blockParentId, p.title, p.icon ?? '', p.lastEdited, p.status, p.kind, p.parentPageId ?? '', p.databaseId ?? '', p.url, p.synced ? JSON.stringify(p.synced) : '', p.tags ? JSON.stringify(p.tags) : ''].join(SEP),
     ),
     // 연결 근거가 바뀌어도(같은 연결의 문장만 고침) 패널을 다시 그린다
     ...links.map((l) => `${l.from}${SEP}${l.to}${SEP}${l.evidence ? JSON.stringify(l.evidence) : ''}`),

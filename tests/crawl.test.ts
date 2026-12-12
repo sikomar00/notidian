@@ -570,3 +570,14 @@ test('태그: 업데이트 전에 색인한, 검색에 안 나오는 페이지�
   await crawlAll(h);
   assert.deepEqual((await h.store.getPage(D))?.tags?.map((tag) => tag.value), ['회의'], '수정 시각이 그대로여도');
 });
+
+test('칸·토글 안 하위 페이지 두 개가 같은 상위 페이지를 찾고 블록 조회를 공유한다', async()=>{
+  const h=harness();
+  const column=uid(80), toggle=uid(81);
+  h.fake.pages.get(ROOT)!.blocks.push({id:column,type:'column',children:[{id:toggle,type:'toggle'}]});
+  for (const id of [A,B]) h.fake.pages.get(id)!.parent={type:'block_id',block_id:toggle};
+  await crawlAll(h);
+  assert.equal((await h.store.getPage(A))?.blockParentId,toggle);
+  assert.equal((await h.store.getPage(B))?.parentPageId,ROOT);
+  assert.equal(h.fake.calls.filter(call=>call===`GET /v1/blocks/${toggle}`).length,1);
+});
