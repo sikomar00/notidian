@@ -6,7 +6,7 @@ html, body { height: 100%; overflow: hidden; }
 /* ── 지도 꽉 채움(F-58): 그래프가 화면 전체, 조작은 그 위에 떠 있다 ───────────── */
 .map-shell { position: fixed; inset: 0; }
 main { position: absolute; inset: 0; }
-#graph-area, #list-view, #cleanup-view { position: absolute; inset: 0; }
+#graph-area, #map-view, #list-view, #cleanup-view { position: absolute; inset: 0; }
 #graph { position: absolute; inset: 0; overflow: hidden; }
 /* 키보드로 그래프에 들어왔을 때만 테두리(마우스로 누를 때는 그리지 않는다) */
 #graph:focus { outline: none; }
@@ -257,9 +257,10 @@ kbd { font: 600 var(--fs-cap) ui-monospace, 'SF Mono', Menlo, monospace; padding
 #empty .row { justify-content: center; }
 
 /* ── 목록 보기·언급 정리: 그래프 자리를 채우는 스크롤 영역. 위 칩 줄·아래 독 높이만큼 비운다(hud.ts가 잰다) ── */
-#list-view, #cleanup-view { overflow: auto; padding: calc(var(--hud-h, 96px) + var(--sp-3)) var(--sp-4) calc(var(--dock-h, 48px) + var(--sp-3)); box-sizing: border-box; }
+#map-view, #list-view, #cleanup-view { overflow: auto; padding: calc(var(--hud-h, 96px) + var(--sp-3)) var(--sp-4) calc(var(--dock-h, 48px) + var(--sp-3)); box-sizing: border-box; }
 @media (min-width: 641px) {
-  .map-shell:has(#filter-panel:not(.collapsed)) :is(#list-view, #cleanup-view) { padding-left: calc(248px + var(--sp-5)); }
+  .middle:has(#selection:not([hidden])) #map-view { right: 380px; }
+  .map-shell:has(#filter-panel:not(.collapsed)) :is(#map-view, #list-view, #cleanup-view) { padding-left: calc(248px + var(--sp-5)); }
 }
 #list-view > p, #cleanup-view > p { margin: 0 0 8px; color: var(--muted); font-size: var(--fs-body); }
 table { border-collapse: collapse; width: 100%; }
@@ -330,3 +331,16 @@ td button { min-height: 24px; padding: 1px 8px; font-size: var(--fs-sm); }
   #search::placeholder { color: var(--muted); }
   #group-editor li { grid-template-columns: auto 1fr auto auto auto; }
 }
+
+.map-tree {position:relative; transform-origin:top left; margin-top:12px}
+.map-tree svg {position:absolute; inset:0; fill:none; stroke:var(--muted)}
+.map-branch {position:absolute; display:flex; width:196px}
+.map-branch [role=treeitem] {width:170px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; border-radius:12px; min-height:36px}
+.map-branch [aria-selected=true] {outline:2px solid currentColor}
+
+#new-page-title { position:fixed; inset:auto; margin:0; border:1px solid var(--border); background:var(--surface); color:var(--text); border-radius:10px; padding:6px; }
+
+.branch-editor {position:absolute;z-index:2;display:flex;gap:4px;background:var(--surface);padding:4px;border:1px solid var(--border);border-radius:8px}
+.map-branch [aria-selected=true] {background:var(--surface);color:var(--text)}
+
+.map-branch[data-unreadable=true] button {color:var(--muted);border-style:dashed}

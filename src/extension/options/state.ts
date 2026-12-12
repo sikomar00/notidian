@@ -121,6 +121,8 @@ export function chooseKind(kind: TokenKind): void {
 }
 
 export async function saveToken(token: string): Promise<boolean> {
+  const {editCount} = await chrome.storage.local.get('editCount');
+  if (editCount && !confirm(`토큰을 저장하면 아직 저장 안 된 변경 ${editCount}개를 버려요. 계속할까요?`)) return false;
   optionsStore.update({ tokenStatus: 'Notion에 확인하는 중이에요…', tokenInvalid: false });
   try {
     const reply = await send<SaveTokenReply>({ type: 'save-token', token, kind: optionsStore.get().tokenKind });
@@ -157,7 +159,7 @@ export async function setSessionOnly(sessionOnly: boolean): Promise<void> {
 }
 
 export function clearToken(): void {
-  if (window.confirm('저장된 토큰을 지울까요? 연결 지도는 남고, 다시 만들거나 자동으로 다시 만들려면 토큰을 다시 넣어야 해요.')) {
+  if (window.confirm('저장된 토큰과 아직 보내지 않은 편집을 지울까요? 연결 지도는 남고, 다시 만들거나 자동으로 다시 만들려면 토큰을 다시 넣어야 해요.')) {
     void tokenCommand({ type: 'clear-token' }, '토큰을 지우지 못했어요').then((ok) => {
       if (ok) optionsStore.update({ tokenStatus: '토큰을 지웠어요.' });
     });

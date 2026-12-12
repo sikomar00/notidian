@@ -1,3 +1,4 @@
+import type { MapEdit } from '../graph/mapEdits.ts';
 import type { SpikeInput, SpikeStep } from '../notion/spikeWrite.ts';
 
 export type ViewMode = 'side' | 'center' | 'full';
@@ -8,6 +9,9 @@ export type Message =
   | { type: 'save-token'; token: string; kind: TokenKind }
   | { type: 'token-session'; sessionOnly: boolean }
   | { type: 'clear-token' }
+  | { type: 'map-writing'; enabled: boolean }
+  | { type: 'map-edit'; id:string; reverseOf?:string; edit: MapEdit }
+  | { type: 'map-queue'; action: 'retry' | 'cancel'; id: string }
   | { type: 'index'; command: IndexCommand }
   | { type: 'toggle-overlay' }
   | { type: 'close-overlay' }

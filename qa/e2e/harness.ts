@@ -27,6 +27,7 @@ export interface Page {
 }
 
 export interface Browser {
+  worker(): Promise<Page>;
   ext(path: string): string;
   open(url: string, options?: { width?: number; height?: number; scheme?: 'light' | 'dark' }): Promise<Page>;
   /** 새 창에 탭을 연다(다른 창 탭을 무시하는지 볼 때). */
@@ -169,6 +170,12 @@ async function attach(chrome: ChildProcess, port: number, distDir: string, shotD
     return page;
   }
   return {
+    async worker() {
+      const targets = await http('/json/list') as Json[];
+      const worker = targets.find(t=>t.type === 'service_worker' && String(t.url).startsWith(`chrome-extension://${extensionId}/`));
+      if(!worker) throw new Error('확장 서비스 워커를 찾지 못했어요');
+      return connect(String(worker.webSocketDebuggerUrl),shotDir);
+    },
     ext: (path) => `chrome-extension://${extensionId}/${path}`,
     async open(url, options) {
       const page = await prepare((await http('/json/new?about:blank', { method: 'PUT' })) as Json, options);

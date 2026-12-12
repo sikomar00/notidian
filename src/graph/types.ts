@@ -6,6 +6,10 @@ export type PageStatus = 'pending' | 'ok' | 'unreadable';
 export type UnreadableReason = 'forbidden' | 'not-found' | 'not-a-page' | 'error';
 
 export interface PageRecord {
+  localId?: string;
+  inTrash?: boolean;
+  writtenAt?: string;
+  editFailed?: boolean;
   id: string;
   title: string;
   /** 이모지 아이콘(F-45). 사진·업로드 아이콘은 바깥 주소에서 받아야 해서 두지 않는다 */
@@ -13,6 +17,7 @@ export interface PageRecord {
   kind: PageKind;
   url: string;
   lastEdited: string;
+  blockParentId?: string;
   parentPageId?: string;
   /** DB 항목이 속한 DB 번호(DB별 색에 쓴다) */
   databaseId?: string;

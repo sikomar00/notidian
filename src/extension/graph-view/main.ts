@@ -1,3 +1,4 @@
+import { createMapController } from './mapController.tsx';
 import '../ui.css';
 import './graph.css';
 import { localSubgraph, SHOW_ALL } from '../../graph/filter.ts';
@@ -61,6 +62,10 @@ applyPaletteVars(palette);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => location.reload());
 
 const store = openIdbStore();
+const map = createMapController({
+  demo, store, pages:()=>rawPages, places:()=>groupNodes.places(), name:id=>colors.databaseNames()[id] ?? UNNAMED_DATABASE,
+  select:id=>select(id,false,false), selectCreated:id=>{selectedId=id;}, open:openById,
+});
 const container = byId('graph');
 const hierarchyBox = byId<HTMLInputElement>('hierarchy');
 const isolatedBox = byId<HTMLInputElement>('isolated');
@@ -195,6 +200,7 @@ const mentions = createMentionsController({
 function renderSelection(): void {
   const row = selectedId === null ? undefined : rowsById.get(selectedId);
   byId('selection').hidden = row === undefined;
+  map.selection(row);
   byId('sel-title').textContent = row?.title ?? '';
   // 색만으로 구분하지 않도록 색 그룹을 글자로 적고(F-37), 오래 안 고친 페이지인지 보이게 마지막 수정도 적는다(F-38)
   const group = row ? colors.groupOf(row.id) : undefined;
@@ -287,7 +293,6 @@ function ensureView(): GraphView | undefined {
     insets: () => hud.insets(),
     onFrame: () => overlays.frame(),
   });
-  // 옆 패널처럼 그래프를 늦게 만들면 그 전에 정한 DB별 색과 찾아 둔 경로를 넘긴다
   colors.applyTo(view);
   view.setPath(currentPath);
   view.setShowRecent(recentBox.checked);
@@ -305,7 +310,7 @@ function rebuild(): void {
   let groupRows: NodeRow[];
   ({ graph: fullGraph, kindVisible, rows, groupRows, links: shownLinks } = visibleGraph(rawPages, rawLinks, {
     hierarchy: hierarchyBox.checked,
-    hidden,
+    hidden, keepCreated: selectedId && (selectedId.startsWith('local-') || pagesById.get(selectedId)?.localId) ? selectedId : undefined,
     relationRoles: groupNodes.roles(),
     hiddenLinks: hiddenLinksOf(),
     hideIsolated: isolatedBox.checked,
@@ -314,12 +319,9 @@ function rebuild(): void {
     tags: groupNodes.tags(),
     databases: { show: groupNodes.showDatabases(), places: groupNodes.places(), nameOf: (id) => colors.databaseNames()[id] ?? UNNAMED_DATABASE },
   }));
-  // 근거·경로 방향은 그려진 선과 같은 연결(선 종류 거르기 반영)을 본다
   evidenceByKey = new Map(shownLinks.map((link) => [`${link.from}\u0000${link.to}`, link.evidence]));
   colors.rebuilt();
-  // 태그 점도 검색으로 찾아 고를 수 있다(목록 보기·CSV·다시 볼 페이지는 `rows`, 페이지만)
   rowsById = new Map([...rows, ...groupRows].map((row) => [row.id, row]));
-  // 숨겨진 목록은 다시 그리지 않고, 보일 때 그린다
   if (shown === 'list') list.setRows(rows);
   mentions.rebuilt();
   const readable = fullGraph.nodes.filter((node) => !node.unreadable);
@@ -347,6 +349,7 @@ function showView(next: Shown): void {
   if (next === shown) return;
   shown = next;
   markView(next);
+  map.show(next === 'map',selectedId);
   byId('graph-area').hidden = next !== 'graph';
   if (next !== 'graph') linkTooltip.hide();
   byId('list-view').hidden = next !== 'list';
@@ -372,9 +375,11 @@ const hud = setupHud({ demo, notice, hiddenKinds: () => hidden, hiddenLinks: hid
 
 const status = createStatusLine();
 const reloader = createReloader({
-  read: () => Promise.all([store.listPages(), store.allLinks()]),
+  read: map.read,
   onData: (pages, links) => {
+    if(selectedId) selectedId = pages.find(p=>p.localId === selectedId)?.id ?? selectedId;
     setData(pages, links);
+    map.draw();
     // 제목이 바뀌었을 수 있어 본문 글자도 다시 준비한다
     mentions.dataReloaded();
     rebuild();
@@ -447,6 +452,7 @@ async function init(): Promise<void> {
     showDemo();
     return;
   }
+  await map.watch(renderSelection,()=>void reloader.reload());
   focusId = await loadSaved({ status, mentions, colors });
   await groupNodes.init();
   pickCurrent = focusId !== null;
@@ -468,8 +474,6 @@ byId('demo-exit').addEventListener('click', () => {
   params.delete('demo');
   location.search = params.toString();
 });
-// 다시 볼 페이지(F-38): 꺼낸 페이지는 고른 것처럼 가운데로 옮기고 패널을 연다
-// 키보드로 "다른 페이지"를 거듭 누를 수 있게 초점은 버튼에 두고(서랍으로 옮기지 않음), 꺼낸 페이지는 화면 읽기 프로그램에 알린다
 setupResurface(() => rows, () => pagesById, (id) => {
   select(id, false, false);
   byId('resurface').focus();

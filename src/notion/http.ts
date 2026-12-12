@@ -28,6 +28,7 @@ export interface ClientDeps {
   timeoutMs?: number;
   /** 쓰기 요청을 허락할지. 색인 클라이언트는 늘 false이고, 쓰기 모드가 켜졌을 때만 서비스 워커가 true로 만든다 */
   allowWrite?: boolean;
+  beforeSend?: () => Promise<void>;
 }
 
 /**
@@ -46,14 +47,15 @@ export function isAllowed(req: { method: string; path: string; body?: unknown },
  * 응답이 30초 넘게 없거나, 성공(2xx)인데 JSON이 아니면 TypeError로 올려 다시 시도하게 한다 —
  * 그냥 빈 값으로 넘기면 "페이지가 없다"로 오해해 색인을 지울 수 있다.
  */
+const workerLane = { lastStart: -Infinity, queue: Promise.resolve() as Promise<unknown> };
+
 export function createNotionClient(token: string, deps: ClientDeps = {}) {
   const fetchFn = deps.fetchFn ?? fetch;
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const now = deps.now ?? Date.now;
   const timeoutMs = deps.timeoutMs ?? REQUEST_TIMEOUT_MS;
   const allowWrite = deps.allowWrite === true;
-  let lastStart = -Infinity;
-  let queue: Promise<unknown> = Promise.resolve();
+  const lane = deps.fetchFn || deps.now || deps.sleep ? { lastStart: -Infinity, queue: Promise.resolve() as Promise<unknown> } : workerLane;
 
   async function fetchWithTimeout(url: string, init: RequestInit): Promise<Response> {
     try {
@@ -66,9 +68,10 @@ export function createNotionClient(token: string, deps: ClientDeps = {}) {
 
   async function send(req: NotionRequest): Promise<NotionResponse> {
     if (!isAllowed(req, allowWrite)) throw new Error(`허용되지 않은 요청: ${req.method} ${req.path}`);
-    const wait = lastStart + MIN_GAP_MS - now();
+    const wait = lane.lastStart + MIN_GAP_MS - now();
     if (wait > 0) await sleep(wait);
-    lastStart = now();
+    await deps.beforeSend?.();
+    lane.lastStart = now();
     const headers: Record<string, string> = {
       Authorization: `Bearer ${token}`,
       'Notion-Version': NOTION_VERSION,
@@ -88,8 +91,8 @@ export function createNotionClient(token: string, deps: ClientDeps = {}) {
   }
 
   return function request(req: NotionRequest): Promise<NotionResponse> {
-    const run = queue.then(() => send(req));
-    queue = run.catch(() => undefined);
+    const run = lane.queue.then(() => send(req));
+    lane.queue = run.catch(() => undefined);
     return run;
   };
 }

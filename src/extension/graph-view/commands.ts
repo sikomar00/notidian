@@ -51,6 +51,7 @@ export function buildCommands(): Command[] {
   );
   const views = [
     ['view-graph', '그래프 보기'],
+    ['view-map', '맵 보기'],
     ['view-list', '목록 보기'],
     ['view-cleanup', '언급 정리 보기'],
   ].flatMap(([id, label]) => (element(id!)?.getAttribute('aria-checked') === 'true' ? [] : press(id!, label!, '보기')));
@@ -62,6 +63,7 @@ export function buildCommands(): Command[] {
   const panelOpen = element('filter-toggle')?.getAttribute('aria-expanded') === 'true';
   return [
     ...press('filters-clear', '필터 모두 끄기', '필터'),
+    ...press('add-child', text(element('add-child')), '편집'),
     ...kinds,
     ...links,
     ...switchToggle('isolated', '필터', '외톨이'),
