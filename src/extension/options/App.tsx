@@ -183,7 +183,19 @@ function StartSection() {
             {status}
           </p>
         </form>
-        {state.hasToken && state.progress.phase === 'idle' && <p class="next-action"><a href="#index-start">다음 단계 · 연결 지도 만들기 ↓</a></p>}
+        {state.hasToken && !state.tokenInvalid && !saving && state.progress.phase === 'idle' && (
+          <div class="next-action">
+            {state.needsPageAccess && (state.tokenKind === 'internal' ? <p>
+              <a href="https://app.notion.com/developers/connections" target="_blank" rel="noreferrer">노션에서 페이지 선택하기 ↗</a>
+              {' '}→ 만든 연결 → <b>Content access → Edit access</b>에서 상위 페이지를 선택하세요.
+              이 화면으로 돌아와 지도를 만들면 돼요. 키는 다시 입력할 필요가 없어요.
+            </p> : <p>토큰을 만든 계정으로 지도에 담을 노션 페이지를 열 수 있는지 확인한 뒤 지도를 만드세요.</p>)}
+            <button type="button" class="primary" onClick={() => {
+              document.getElementById('index-title')?.scrollIntoView();
+              void runIndex('start');
+            }}>{state.needsPageAccess ? '페이지 선택 후 지도 만들기' : '연결 지도 만들기'}</button>
+          </div>
+        )}
         <SettingRow
           title={<label for="token-session">브라우저를 닫으면 토큰 지우기</label>}
           desc="토큰을 디스크에 남기지 않고 메모리에만 둬요."
