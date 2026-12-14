@@ -1,6 +1,6 @@
 # Notidian 개인정보처리방침 / Privacy Policy
 
-시행일 / Effective date: 2026-11-28
+시행일 / Effective date: 2026-12-14
 
 ## 한국어
 
@@ -14,11 +14,12 @@ Notidian(이하 "확장")은 노션 페이지 사이의 연결을 그래프로 �
 | 노션 페이지 본문 글자 | "연결 안 된 언급"(제목이 글자로만 적힌 곳)을 찾을 때 | 이 브라우저의 IndexedDB |
 | 지금 열린 노션 탭의 주소(`app.notion.com`) | 옆 패널이 지금 보는 페이지를 따라가 강조할 때 | 저장하지 않거나, 브라우저를 닫으면 사라지는 메모리에만 둠 |
 | 보기 설정(색 그룹, 숨긴 제목, 자동 다시 만들기 주기 등) | 화면 설정을 기억할 때 | 이 브라우저의 `chrome.storage.local` |
+| 기본 맵에 등록한 페이지 ID | 다음에 같은 맵을 열 때 | 이 브라우저의 확장 localStorage |
 
 ### 2. 보내는 곳
-- 확장이 접속하는 곳은 `api.notion.com`(노션 공식 API, 읽기·검색 요청만)과 `app.notion.com`(노션 웹앱 화면 위에 그래프 창을 띄울 때)뿐입니다.
+- 확장이 접속하는 곳은 `api.notion.com`(노션 공식 API, 기본은 읽기·검색)과 `app.notion.com`(노션 문서에 연결 지도 버튼과 그래프 창을 표시할 때)뿐입니다.
 - 위 정보를 개발자나 다른 제3자에게 보내지 않습니다. 통계·광고·분석 도구를 쓰지 않습니다.
-- 노션 내용을 바꾸는 요청(쓰기)을 보내지 않습니다.
+- 편집을 켜면 사용자가 선택한 만들기·이동·제목 변경·휴지통·복원을 노션에 보냅니다. 보낼 변경은 이 브라우저의 IndexedDB에 보관합니다.
 
 ### 3. 판매·다른 용도 금지
 - 사용자 데이터를 팔거나 넘기지 않습니다.
@@ -48,11 +49,12 @@ Notidian ("the extension") is a Chrome extension that shows the links between yo
 | Notion page body text | Finding "unlinked mentions" (places where a page title appears as plain text) | IndexedDB in this browser |
 | URL of the currently open Notion tab (`app.notion.com`) | Letting the side panel follow and highlight the page you are viewing | Not stored, or kept only in memory until the browser closes |
 | View settings (color groups, ignored titles, auto-refresh interval, etc.) | Remembering your preferences | `chrome.storage.local` in this browser |
+| Page IDs added to the default map | Reopen the saved map | Extension localStorage in this browser |
 
 ### 2. Where data is sent
-- The extension only connects to `api.notion.com` (the official Notion API, read and search requests only) and `app.notion.com` (to show the graph window on top of the Notion web app).
+- The extension only connects to `api.notion.com` (the official Notion API, read and search by default) and `app.notion.com` (to show the graph window on top of the Notion web app).
 - None of this data is sent to the developer or any other third party. No analytics, advertising, or tracking tools are used.
-- The extension never sends write requests that change your Notion content.
+- When editing is enabled, the extension queues edits in local IndexedDB and sends your create, move, rename, trash and restore actions to Notion.
 
 ### 3. No sale or unrelated use
 - User data is not sold or transferred.
