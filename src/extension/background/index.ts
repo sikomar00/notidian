@@ -44,7 +44,10 @@ chrome.runtime.onMessage.addListener((message: Message, sender, sendResponse) =>
     return true;
   }
   if (message.type === 'index') {
-    void handleIndexCommand(message.command).then(() => sendResponse({ ok: true }));
+    void handleIndexCommand(message.command).then(
+      () => sendResponse({ ok: true }),
+      () => sendResponse({ ok: false }),
+    );
     return true;
   }
   return false;

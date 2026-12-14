@@ -8,13 +8,13 @@ export async function openPage(mode: ViewMode, url: string): Promise<void> {
     await chrome.tabs.create({ url });
     return;
   }
-  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (mode === 'center') void chrome.runtime.sendMessage({ type: 'close-overlay' } satisfies Message);
   if (tab?.id !== undefined && isNotionAppUrl(tab.url)) await chrome.tabs.update(tab.id, { url });
   else await chrome.tabs.create({ url });
 }
 
-async function openContainer(target: ViewMode): Promise<string | undefined> {
+async function openContainer(target: ViewMode, currentMode: ViewMode): Promise<string | undefined> {
   if (target === 'full') {
     await openFullTab();
     return undefined;
@@ -22,6 +22,12 @@ async function openContainer(target: ViewMode): Promise<string | undefined> {
   if (target === 'side') {
     const current = await chrome.windows.getCurrent();
     await openSidePanel(current.id ?? chrome.windows.WINDOW_ID_CURRENT);
+    return undefined;
+  }
+  if (currentMode === 'side') {
+    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    if (!isNotionAppUrl(tab?.url) || tab?.id === undefined) return '가운데 창을 열려면 이 창에서 노션 페이지를 선택해 주세요.';
+    await toggleOverlay(tab.id);
     return undefined;
   }
   const { originTabId } = await chrome.storage.session.get('originTabId');
@@ -46,11 +52,14 @@ async function closeContainer(current: ViewMode): Promise<void> {
 
 /** 보기 모드를 바꾼다(S2-1): 고른 모드를 기억하고, 새 컨테이너를 연 뒤 지금 컨테이너를 닫는다. 실패하면 이유를 돌려준다. */
 export async function switchMode(target: ViewMode, current: ViewMode): Promise<string | undefined> {
-  await chrome.storage.local.set({ viewMode: target });
-  if (target === current) return undefined;
+  if (target === current) {
+    await chrome.storage.local.set({ viewMode: target });
+    return undefined;
+  }
   try {
-    const failure = await openContainer(target);
+    const failure = await openContainer(target, current);
     if (failure) return failure;
+    await chrome.storage.local.set({ viewMode: target });
     await closeContainer(current);
     return undefined;
   } catch (error) {

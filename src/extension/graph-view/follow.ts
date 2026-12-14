@@ -12,13 +12,14 @@ export function followedPage(tab: TabLike, windowId: number | undefined): string
  * 옆 패널이 같은 창의 Notion 탭을 따라가게 한다(P1-4). 탭을 바꾸거나, 새로고침 없이 주소만 바뀌는 이동까지 잡는다.
  * 패널이 열려 있는 동안만 동작하고, 다른 창의 탭은 무시한다. 주소는 host_permissions(app.notion.com)로 볼 수 있어 tabs 권한이 필요 없다.
  */
-export function followTabs(onPage: (pageId: string, tabId: number) => void): void {
+export function followTabs(onPage: (pageId: string | null) => void): void {
   let windowId: number | undefined;
   // 탭을 빠르게 바꾸면 앞선 탭 조회가 늦게 끝날 수 있어서, 가장 최근 이벤트의 결과만 쓴다
   let ticket = 0;
   const consider = (tab: TabLike): void => {
-    const pageId = followedPage(tab, windowId);
-    if (pageId !== null && tab.id !== undefined) onPage(pageId, tab.id);
+    if (windowId !== undefined && tab.windowId === windowId && tab.active && tab.id !== undefined) {
+      onPage(followedPage(tab, windowId));
+    }
   };
   void chrome.windows.getCurrent().then((current) => {
     windowId = current.id;

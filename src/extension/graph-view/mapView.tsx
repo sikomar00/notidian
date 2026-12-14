@@ -29,8 +29,12 @@ export function MapView({
   function readRoots(): string[] {
     const stored = localStorage.getItem(storageKey);
     if (stored === null) return initial && pages.some((p) => p.kind === 'page' && p.id === initial) ? [initial] : [];
-    const ids: unknown = JSON.parse(stored);
-    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+    try {
+      const ids: unknown = JSON.parse(stored);
+      return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
   }
   const [roots, setRoots] = useState(readRoots);
   const [picking, setPicking] = useState(false);
@@ -38,7 +42,7 @@ export function MapView({
   useEffect(() => {
     if (roots.length && localStorage.getItem(storageKey) === null) localStorage.setItem(storageKey, JSON.stringify(roots));
     const refresh = (event: StorageEvent) => {
-      if (event.key === storageKey) setRoots(readRoots());
+      if (event.key === null || event.key === storageKey) setRoots(event.newValue === null ? [] : readRoots());
     };
     window.addEventListener('storage', refresh);
     return () => window.removeEventListener('storage', refresh);

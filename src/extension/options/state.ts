@@ -171,7 +171,9 @@ export function clearToken(): void {
 export async function runIndex(command: IndexCommand): Promise<void> {
   if (command === 'clear' && !window.confirm('저장된 연결 지도를 지울까요? 토큰은 남고, 다시 만들려면 몇 분 걸려요.')) return;
   try {
-    await send({ type: 'index', command });
+    const reply = await send<{ ok: boolean }>({ type: 'index', command });
+    if (!reply?.ok) throw new Error('연결 지도 요청을 완료하지 못했어요.');
+    if (command === 'clear') localStorage.removeItem('defaultMapPages');
     await refreshUnreadable();
   } catch (error) {
     optionsStore.update({ commandStatus: `요청을 처리하지 못했어요: ${message(error)}` });
