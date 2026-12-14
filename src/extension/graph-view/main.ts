@@ -301,6 +301,7 @@ function ensureView(): GraphView | undefined {
 
 // 범례로 모든 종류를 숨겨 점이 없을 때는 설정 안내 대신 숨김을 푸는 방법을 알려 준다
 function renderEmpty(): void {
+  byId('missing-page-hint').hidden = mode !== 'side' || demo || !focusId || !rawPages.length || pagesById.has(focusId);
   renderEmptyState({ drawn: lastGraph.nodes.length, pages: rawPages.length, kindsHidden: hidden.page || hidden.dbItem || hidden.unreadable, periodOn: period.days() !== undefined, demo });
 }
 
@@ -433,9 +434,9 @@ function setCurrentPage(id: string | null): void {
   refreshView();
 }
 
-if (mode === 'side' && !demo) {
+function startFollowing() {
   followTabs((pageId, tabId) => {
-    if (pageId === focusId) return;
+    if (pageId === focusId && selectedId === pageId) return;
     setCurrentPage(pageId);
     // 가운데 창으로 바꿀 때 쓸 Notion 탭도 지금 따라간 탭으로 맞춘다
     chrome.storage.session.set({ originTabId: tabId }).catch((error: unknown) => {
@@ -457,6 +458,7 @@ async function init(): Promise<void> {
   await groupNodes.init();
   pickCurrent = focusId !== null;
   await reloader.reload();
+  if (mode === 'side') startFollowing();
 }
 
 function showDemo(): void {

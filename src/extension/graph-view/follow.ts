@@ -1,11 +1,11 @@
-import { urlToPageId } from '../../notion/urlToPageId.ts';
+import { documentPageId } from '../../notion/urlToPageId.ts';
 
 type TabLike = Pick<chrome.tabs.Tab, 'id' | 'windowId' | 'active' | 'url'>;
 
 /** 이 창에서 지금 보이는 Notion 페이지 탭이면 그 페이지 ID, 아니면 null. */
 export function followedPage(tab: TabLike, windowId: number | undefined): string | null {
   if (windowId === undefined || tab.windowId !== windowId || !tab.active || tab.id === undefined || !tab.url) return null;
-  return urlToPageId(tab.url);
+  return documentPageId(tab.url);
 }
 
 /**
@@ -22,6 +22,15 @@ export function followTabs(onPage: (pageId: string, tabId: number) => void): voi
   };
   void chrome.windows.getCurrent().then((current) => {
     windowId = current.id;
+    const mine = ticket;
+    void chrome.tabs.query({ active: true, windowId }).then(([tab]) => {
+      if (tab && mine === ticket) consider(tab);
+    });
+  });
+  chrome.runtime.onMessage.addListener((message, sender) => {
+    if (message?.type === 'open-page-panel' && sender.id === chrome.runtime.id && sender.frameId === 0 && sender.tab) {
+      consider({ ...sender.tab, url: sender.url });
+    }
   });
   chrome.tabs.onActivated.addListener(({ tabId, windowId: activatedIn }) => {
     if (activatedIn !== windowId) return;
@@ -35,7 +44,7 @@ export function followTabs(onPage: (pageId: string, tabId: number) => void): voi
     );
   });
   chrome.tabs.onUpdated.addListener((_tabId, change, tab) => {
-    if (!change.url) return;
+    if (!change.url || !tab.active || tab.windowId !== windowId) return;
     ticket += 1;
     consider(tab);
   });

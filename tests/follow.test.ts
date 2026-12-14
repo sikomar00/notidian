@@ -16,3 +16,9 @@ test('따라가기: 같은 창에서 보이는 Notion 페이지 탭만 따라간
   assert.equal(followedPage({ ...tab, url: `https://example.com/p/${HEX}` }, 1), null);
   assert.equal(followedPage({ ...tab, url: undefined }, 1), null);
 });
+
+test('DB 미리보기에서는 열린 페이지를 따라가고 개발자 연결 관리 화면은 제외한다', () => {
+  const preview = 'a'.repeat(32);
+  assert.equal(followedPage({ ...tab, url: tab.url + '?p=' + preview }, 1), 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+  assert.equal(followedPage({ ...tab, url: 'https://app.notion.com/developers/connections/' + ID }, 1), null);
+});

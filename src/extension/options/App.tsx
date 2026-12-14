@@ -212,6 +212,15 @@ function StartSection() {
 }
 
 function IndexSection() {
+  const [launcher, setLauncher] = useState(true);
+  useEffect(() => {
+    void chrome.storage.local.get('pageLauncher').then(s => setLauncher(s.pageLauncher !== false));
+    const changed = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      if (area === 'local' && changes.pageLauncher) setLauncher(changes.pageLauncher.newValue !== false);
+    };
+    chrome.storage.onChanged.addListener(changed);
+    return () => chrome.storage.onChanged.removeListener(changed);
+  }, []);
   const [writing, setWriting] = useState(false);
   useEffect(() => {
     void chrome.storage.local.get('mapWriting').then(s => setWriting(s.mapWriting === true));
@@ -226,6 +235,9 @@ function IndexSection() {
     <section id="index" class="section" aria-labelledby="index-title">
       <h2 id="index-title">연결 지도</h2>
       <div class="card">
+        <SettingRow title="노션 페이지에 연결 지도 버튼 표시" desc="문서를 읽다가 오른쪽 아래의 연결 지도를 누르면 옆 패널이 열려요.">
+          <Switch checked={launcher} onChange={next => void chrome.storage.local.set({ pageLauncher: next })}>연결 지도 버튼 표시</Switch>
+        </SettingRow>
         <SettingRow title="그래프에서 노션 편집" desc="켜면 편집이 노션에 저장돼요. 상위 페이지를 통합에 연결하고 내용 삽입·업데이트 권한을 켜 주세요.">
           <Switch checked={writing} onChange={async next=>{
             const {editCount} = await chrome.storage.local.get('editCount');
@@ -321,7 +333,7 @@ function PrivacySection() {
             모든 내용은 <b>이 브라우저 안에만</b> 저장돼요: Notion 토큰, 페이지마다 제목·주소·수정 시각·상위 페이지·소속 DB·읽기 상태, 페이지 사이의 연결(어느 페이지가 어느 페이지를 가리키는지), DB 이름, 언급 정리에서 뺀 제목, 색 그룹 조건, 그리고 <b>본문 글자</b>("연결 안 된 언급"을 찾는 데만 써요. 코드 블록·속성 값은 빼요). "저장된 데이터 지우기"를 누르면 모두 지워져요.
           </li>
           <li>
-            이 확장이 접속하는 곳은 Notion 두 곳뿐이에요. <code>api.notion.com</code>에는 기본으로 페이지·본문 읽기와 검색을 요청해요. 편집을 켜면 만들기·이름 변경·이동·휴지통·복원을 요청해요. <code>app.notion.com</code>에서는 페이지를 열고, 지금 보는 페이지 주소로 그래프에서 그 페이지를 찾아요. Notion 페이지 안에서는 가운데 창을 띄우는 작은 스크립트만 돌고, 페이지 내용은 읽지 않아요. 다른 서버로 보내거나 사용 통계를 모으지 않아요. 맨 아래 "버그 신고"·"후원하기" 같은 링크는 누르면 GitHub·Buy Me a Coffee 페이지를 새 탭으로 열 뿐, 확장이 아무것도 보내지 않아요.
+            이 확장이 접속하는 곳은 Notion 두 곳뿐이에요. <code>api.notion.com</code>에는 기본으로 페이지·본문 읽기와 검색을 요청해요. 편집을 켜면 만들기·이름 변경·이동·휴지통·복원을 요청해요. <code>app.notion.com</code>에서는 페이지를 열고, 지금 보는 페이지 주소로 그래프에서 그 페이지를 찾아요. Notion 페이지 안에서는 연결 지도 버튼과 가운데 창을 표시하고, 페이지 내용은 읽지 않아요. 다른 서버로 보내거나 사용 통계를 모으지 않아요. 맨 아래 "버그 신고"·"후원하기" 같은 링크는 누르면 GitHub·Buy Me a Coffee 페이지를 새 탭으로 열 뿐, 확장이 아무것도 보내지 않아요.
           </li>
           <li>
             토큰은 "토큰 지우기"로, 연결 지도(제목·연결·DB 이름 등)는 "저장된 데이터 지우기"로 따로 지울 수 있어요. "브라우저를 닫으면 토큰 지우기"를 켜면 토큰은 디스크에 남지 않아요. 확장을 삭제하면 저장된 내용이 모두 지워져요.
