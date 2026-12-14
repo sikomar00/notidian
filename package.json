@@ -1,6 +1,6 @@
 {
   "name": "notidian",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "type": "module",
   "description": "노션에 옵시디언 기능을 붙이는 Chrome 확장",
@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test",
     "build": "vite build && vite build --config vite.content.config.ts",
+    "build:spike": "vite build --mode spike && vite build --config vite.content.config.ts",
     "qa": "vite --port 5173 --strictPort",
     "qa:e2e": "npm run build && node qa/e2e/run.ts"
   },

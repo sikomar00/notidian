@@ -37,7 +37,7 @@ export function reasonForStatus(status: number): UnreadableReason | undefined {
   return status === 400 ? 'not-a-page' : undefined;
 }
 
-function ensureOk(res: NotionResponse): Json {
+export function ensureOk(res: NotionResponse): Json {
   if (res.status !== 200) throw new NotionApiError(res.status, codeOf(res.body));
   return asRecord(res.body);
 }

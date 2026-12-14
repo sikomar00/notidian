@@ -51,9 +51,9 @@ export function filterLinkKinds(links: readonly RawLink[], hidden: ReadonlySet<L
 }
 
 /** 숨긴 종류의 점과 그 점에 닿는 선을 뺀다. 점의 연결 수는 남은 연결 기준으로 다시 센다. */
-export function applyFilters(data: GraphData, hidden: KindFilter): GraphData {
+export function applyFilters(data: GraphData, hidden: KindFilter, keepCreated?:string): GraphData {
   if (!hidden.page && !hidden.dbItem && !hidden.unreadable) return data;
-  return keepOnly(data, new Set(data.nodes.filter((node) => !isHidden(node, hidden)).map((node) => node.id)));
+  return keepOnly(data, new Set(data.nodes.filter((node) => node.id===keepCreated || !isHidden(node, hidden)).map((node) => node.id)));
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -1,9 +1,10 @@
 import type { LinkEvidence, PageRecord, RawLink } from '../../graph/types.ts';
 import type { Counts, CrawlState, IndexStore, StoredText } from './types.ts';
+import type { Edit, EditStorage } from './editQueue.ts';
 
 const DB_NAME = 'notidian';
 // 2: 본문 글자 `texts`(연결 안 된 언급)
-const DB_VERSION = 2;
+const DB_VERSION = 3;
 const CRAWL_KEY = 'state';
 
 function request<T>(req: IDBRequest<T>): Promise<T> {
@@ -35,6 +36,7 @@ function openDatabase(): Promise<IDBDatabase> {
         db.createObjectStore('crawl');
       }
       if (event.oldVersion < 2) db.createObjectStore('texts', { keyPath: 'id' });
+      if (event.oldVersion < 3) db.createObjectStore('edits');
     };
     // 예전 버전 연결이 남아 있으면 버전 올리기가 끝없이 기다리므로 이유를 알린다
     opening.onblocked = () => reject(new Error('다른 Notidian 화면이 예전 저장소를 쓰고 있어요. 열린 Notidian 탭을 모두 닫고 다시 열어 주세요'));
@@ -72,13 +74,21 @@ class IdbStore implements IndexStore {
   }
 
   async putPage(page: PageRecord): Promise<void> {
-    const tx = await this.stores(['pages'], 'readwrite');
-    tx.objectStore('pages').put(page);
+    const tx = await this.stores(['pages','crawl'], 'readwrite');
+    const pages = tx.objectStore('pages');
+    const current = await request<PageRecord | undefined>(pages.get(page.id));
+    const crawl = await request<CrawlState | undefined>(tx.objectStore('crawl').get(CRAWL_KEY));
+    if (!current?.writtenAt || !crawl || current.writtenAt < crawl.startedAt || page.writtenAt && page.writtenAt > current.writtenAt) {
+      pages.put({ ...page, localId: page.localId ?? current?.localId, writtenAt: page.writtenAt ?? current?.writtenAt });
+    }
     await finished(tx);
   }
 
   async deletePage(id: string): Promise<void> {
-    const tx = await this.stores(['pages', 'links', 'texts'], 'readwrite');
+    const tx = await this.stores(['pages', 'links', 'texts','crawl'], 'readwrite');
+    const current = await request<PageRecord | undefined>(tx.objectStore('pages').get(id));
+    const crawl = await request<CrawlState | undefined>(tx.objectStore('crawl').get(CRAWL_KEY));
+    if (current?.writtenAt && crawl && current.writtenAt >= crawl.startedAt) return;
     tx.objectStore('pages').delete(id);
     tx.objectStore('texts').delete(id);
     const links = tx.objectStore('links');
@@ -153,4 +163,21 @@ class IdbStore implements IndexStore {
 
 export function openIdbStore(): IndexStore {
   return new IdbStore();
+}
+
+/** 대기열은 색인 삭제와 별도로 보관한다. */
+export function openEditStorage(): EditStorage {
+  let database: Promise<IDBDatabase> | undefined;
+  const open = () => database ??= openDatabase();
+  return {
+    async read(): Promise<Edit[]> {
+      const tx = (await open()).transaction('edits', 'readonly');
+      return (await request<Edit[] | undefined>(tx.objectStore('edits').get('queue'))) ?? [];
+    },
+    async write(edits: Edit[]): Promise<void> {
+      const tx = (await open()).transaction('edits', 'readwrite');
+      tx.objectStore('edits').put(edits, 'queue');
+      await finished(tx);
+    },
+  };
 }

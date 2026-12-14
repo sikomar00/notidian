@@ -1,4 +1,4 @@
-import { urlToPageId } from '../../notion/urlToPageId.ts';
+import { documentPageId, urlToPageId } from '../../notion/urlToPageId.ts';
 import { forgetFullTab, openFullTab, openSidePanel, toggleOverlay } from '../containers.ts';
 import { isViewMode } from '../messages.ts';
 import { hasToken, tokenChanged } from '../tokenStore.ts';
@@ -77,4 +77,12 @@ chrome.action.onClicked.addListener((tab) => {
   const opened = cold ? loading.then(() => open(viewMode, tab)) : open(viewMode, tab);
   const mode = viewMode;
   void opened.then(clearOpenFailure, (error: unknown) => fallbackToFullTab(mode, error));
+});
+
+chrome.runtime.onMessage.addListener((message, sender, respond) => {
+  if (message?.type !== 'open-page-panel' || sender.id !== chrome.runtime.id ||
+      sender.frameId !== 0 || !sender.tab || !sender.url || !documentPageId(sender.url)) return false;
+  const opened = openSidePanel(sender.tab.windowId);
+  void opened.then(() => respond({ ok: true }), () => respond({ ok: false }));
+  return true;
 });

@@ -80,3 +80,20 @@ test('401·404 같은 4xx는 다시 시도하지 않는다', async () => {
   assert.equal((await withRetry(request, rec.deps)(GET)).status, 401);
   assert.equal(calls(), 1);
 });
+
+test('R-6: 페이지 만들기는 시간 초과·5xx 뒤에 다시 보내지 않는다(이미 생겼을 수 있음). 429만 다시 보낸다', async () => {
+  const CREATE: NotionRequest = { method: 'POST', path: '/v1/pages', body: {} };
+  const timeout = scripted(new TypeError('시간 초과'), { status: 200, body: null });
+  await assert.rejects(withRetry(timeout.request, recorder().deps)(CREATE), TypeError);
+  assert.equal(timeout.calls(), 1);
+  const bad = scripted({ status: 502, body: null }, { status: 200, body: null });
+  assert.equal((await withRetry(bad.request, recorder().deps)(CREATE)).status, 502);
+  assert.equal(bad.calls(), 1);
+  const limited = scripted({ status: 429, body: null }, { status: 200, body: null });
+  assert.equal((await withRetry(limited.request, recorder().deps)(CREATE)).status, 200);
+  assert.equal(limited.calls(), 2);
+  // 옮기기·제목·휴지통은 두 번 보내도 결과가 같아 그대로 다시 보낸다
+  const move = scripted(new TypeError('끊김'), { status: 200, body: null });
+  assert.equal((await withRetry(move.request, recorder().deps)({ method: 'PATCH', path: '/v1/pages/x', body: {} })).status, 200);
+  assert.equal(move.calls(), 2);
+});

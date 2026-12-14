@@ -1,3 +1,5 @@
+import { blockParent } from '../../notion/writes.ts';
+import { asRecord } from '../../notion/json.ts';
 import type { PageRecord, PropertyLinks, SyncedBlocks, UnreadableReason } from '../../graph/types.ts';
 import {
   fetchPage,
@@ -87,11 +89,43 @@ function withoutIcon(record: PageRecord): PageRecord {
 
 const tagsPart = (tags: PageRecord['tags']): Pick<PageRecord, 'tags'> => (tags && tags.length > 0 ? { tags } : {});
 
-async function absorbSearchResult(deps: CrawlDeps, item: NotionObject, run: { seen: Set<string>; crawl: string }): Promise<void> {
+const blockCaches = new WeakMap<Requester, Map<string, string>>();
+async function indexedSummary(request: Requester, item: NotionObject) {
   const summary = summarizePage(item);
+  const parent = asRecord(item.parent);
+  if (!summary || parent.type !== 'block_id' || typeof parent.block_id !== 'string') return summary;
+  const cache = blockCaches.get(request) ?? new Map<string,string>();
+  blockCaches.set(request, cache);
+  const seen = new Set<string>();
+  let id = parent.block_id;
+  while (!seen.has(id)) {
+    if (cache.has(id)) { summary.parentPageId = cache.get(id); break; }
+    seen.add(id);
+    const next = await blockParent(request,id);
+    if (!next || next.kind === 'other') break;
+    if (next.kind === 'page') { summary.parentPageId = next.id; break; }
+    id = next.id;
+  }
+  if (summary.parentPageId) for (const block of seen) cache.set(block,summary.parentPageId);
+  return summary;
+}
+
+async function inTrashedTree(store:IndexStore, id:string):Promise<boolean> {
+  const seen = new Set<string>();
+  let page = await store.getPage(id);
+  while (page && !seen.has(page.id)) {
+    if (page.inTrash) return true;
+    seen.add(page.id);
+    page = page.parentPageId ? await store.getPage(page.parentPageId) : undefined;
+  }
+  return false;
+}
+
+async function absorbSearchResult(deps: CrawlDeps, item: NotionObject, run: { seen: Set<string>; crawl: string }): Promise<void> {
+  const summary = await indexedSummary(deps.request,item);
   if (!summary) return;
   if (summary.inTrash) {
-    await deps.store.deletePage(summary.id);
+    if (!await inTrashedTree(deps.store,summary.id)) await deps.store.deletePage(summary.id);
     return;
   }
   run.seen.add(summary.id);
@@ -102,6 +136,7 @@ async function absorbSearchResult(deps: CrawlDeps, item: NotionObject, run: { se
   // 태그(F-47)도 같다: 속성 항목 자체가 없으면 저장된 태그를 남긴다
   const tags = 'properties' in item ? summary.tags : existing?.tags;
   await deps.store.putPage({
+    blockParentId: summary.blockParentId,
     id: summary.id,
     title: summary.title,
     ...(icon ? { icon } : {}),
@@ -229,9 +264,9 @@ async function loadPage(deps: CrawlDeps, record: PageRecord, crawl: string): Pro
     await recordFailure(deps, record);
     return { done: null };
   }
-  const summary = summarizePage(fetched.page);
+  const summary = await indexedSummary(deps.request,fetched.page);
   if (!summary || summary.inTrash) {
-    await deps.store.deletePage(record.id);
+    if (!await inTrashedTree(deps.store,record.id)) await deps.store.deletePage(record.id);
     return { done: [] };
   }
   return { props: propertyLinksOf(fetched.page), summary };
@@ -257,7 +292,7 @@ async function readOne(deps: CrawlDeps, id: string, crawl: string): Promise<stri
   const { summary } = loaded;
   await deps.store.putPage({
     ...(summary ? withoutIcon(settled(record)) : settled(record)),
-    ...(summary ? { title: summary.title, kind: summary.kind, url: summary.url, lastEdited: summary.lastEdited } : {}),
+    ...(summary ? { blockParentId:summary.blockParentId,parentPageId:summary.parentPageId, title: summary.title, kind: summary.kind, url: summary.url, lastEdited: summary.lastEdited } : {}),
     ...(summary?.icon ? { icon: summary.icon } : {}),
     ...tagsPart(summary?.tags),
     ...(summary?.parentPageId ? { parentPageId: summary.parentPageId } : {}),
@@ -293,18 +328,20 @@ async function recheck(deps: CrawlDeps, page: PageRecord, crawl: string): Promis
   const fetched = await fetchPage(deps.request, page.id);
   if (fetched.kind === 'unreadable') {
     // 지워졌거나 접근을 잃은 페이지는 회색 점으로 남긴다. 그 페이지를 가리키던 연결은 그대로 둔다(F-5)
-    await markUnreadable(deps, page, fetched.reason);
+    if (page.inTrash && fetched.reason === 'not-found') await deps.store.deletePage(page.id);
+    else await markUnreadable(deps, page, fetched.reason);
     return;
   }
-  const summary = fetched.kind === 'ok' ? summarizePage(fetched.page) : undefined;
+  const summary = fetched.kind === 'ok' ? await indexedSummary(deps.request,fetched.page) : undefined;
   if (fetched.kind === 'ok' && (!summary || summary.inTrash)) {
-    await deps.store.deletePage(page.id);
+    if (!await inTrashedTree(deps.store,page.id)) await deps.store.deletePage(page.id);
     return;
   }
   if (fetched.kind === 'ok' && summary && needsRead(page, summary)) {
     // 읽을 때 페이지를 다시 받지 않으므로 위치·주소·종류도 여기서 새로 고친다
     await deps.store.putPage({
       ...withoutIcon(page),
+      inTrash:false, blockParentId:summary.blockParentId, parentPageId:summary.parentPageId,
       title: summary.title,
       ...(summary.icon ? { icon: summary.icon } : {}),
       ...tagsPart(summary.tags),

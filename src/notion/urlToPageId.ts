@@ -33,6 +33,14 @@ export function urlToPageId(url: string): string | null {
   return match?.[1] ? normalizeId(match[1]) : null;
 }
 
+/** 노션 설정·개발자 포털의 UUID는 문서 ID가 아니다. DB 미리보기는 p 값이 열린 문서다. */
+export function documentPageId(url: string): string | null {
+  if (!isNotionAppUrl(url)) return null;
+  const parsed = new URL(url);
+  if (/^\/(developers|settings|login|signup)(\/|$)/.test(parsed.pathname)) return null;
+  return normalizeId(parsed.searchParams.get('p') ?? '') ?? urlToPageId(url);
+}
+
 /** 이동할 페이지 주소. 저장된 주소가 Notion 주소가 아니거나 다른 페이지의 것이면 ID로 새로 만든다. */
 export function pageUrl(id: string, stored?: string): string {
   if (stored && urlToPageId(stored) === id) return stored;
