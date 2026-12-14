@@ -259,6 +259,9 @@ const drawnGraph = (): GraphData => {
 
 // 주변만 켰는데 고른 페이지가 없으면 전체가 그려지므로 그 이유를 알린다
 function renderLocalControls(): void {
+  const scope = byId<HTMLButtonElement>('panel-scope');
+  scope.hidden = mode !== 'side' || !selectedId || !rowsById.has(selectedId) || shown !== 'graph';
+  scope.textContent = localBox.checked ? '전체 지도 보기' : '페이지 주변 보기';
   localDepth.disabled = !localBox.checked;
   byId('local-hint').hidden = !localBox.checked || localCenter() !== null;
 }
@@ -352,6 +355,7 @@ function showView(next: Shown): void {
   markView(next);
   map.show(next === 'map',selectedId);
   byId('graph-area').hidden = next !== 'graph';
+  renderLocalControls();
   if (next !== 'graph') linkTooltip.hide();
   byId('list-view').hidden = next !== 'list';
   byId('cleanup-view').hidden = next !== 'cleanup';
@@ -400,6 +404,11 @@ hierarchyBox.addEventListener('change', rebuild);
 isolatedBox.addEventListener('change', rebuild);
 recentBox.addEventListener('change', () => view?.setShowRecent(recentBox.checked));
 
+if (mode === 'side' && !demo) {
+  localBox.checked = true;
+  localDepth.value = '1';
+}
+byId('panel-scope').addEventListener('click', () => localBox.click());
 for (const control of [localBox, localDepth]) {
   control.addEventListener('change', () => {
     autoFit = true;
@@ -416,7 +425,7 @@ new ResizeObserver(() => {
   else if (autoFit) target.fit();
 }).observe(container);
 
-if (!demo) watchStorage({ status, reloader, mentions }, (id) => setCurrentPage(id));
+if (!demo) watchStorage({ status, reloader, mentions }, (id) => { if (mode !== 'side') setCurrentPage(id); });
 
 // 지금 페이지가 바뀌면(아이콘 클릭·옆 패널 따라가기) 그래프를 다시 짜지 않고 강조와 선택만 바꾼다
 function setCurrentPage(id: string | null): void {
@@ -435,13 +444,11 @@ function setCurrentPage(id: string | null): void {
 }
 
 function startFollowing() {
-  followTabs((pageId, tabId) => {
+  followTabs((pageId) => {
     if (pageId === focusId && selectedId === pageId) return;
+    if (pageId === null) selectedId = null;
     setCurrentPage(pageId);
-    // 가운데 창으로 바꿀 때 쓸 Notion 탭도 지금 따라간 탭으로 맞춘다
-    chrome.storage.session.set({ originTabId: tabId }).catch((error: unknown) => {
-      notice.textContent = `지금 탭을 기억하지 못했어요: ${error instanceof Error ? error.message : String(error)}`;
-    });
+
   });
 }
 
@@ -454,7 +461,8 @@ async function init(): Promise<void> {
     return;
   }
   await map.watch(renderSelection,()=>void reloader.reload());
-  focusId = await loadSaved({ status, mentions, colors });
+  const savedFocus = await loadSaved({ status, mentions, colors });
+  focusId = mode === 'side' ? null : savedFocus;
   await groupNodes.init();
   pickCurrent = focusId !== null;
   await reloader.reload();
